@@ -111,9 +111,23 @@ async function loadOrders(){
   }catch(err){target.textContent='Não foi possível carregar pedidos: '+err.message;}
 }
 async function loadProducts(){
-  const target=$('productsList');target.textContent='Carregando lanches...';
-  try{const snap=await getDocs(collection(db,'products'));currentProducts=snap.docs.map(d=>({id:d.id,...d.data()}));
-    target.innerHTML=currentProducts.length?currentProducts.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>'+escapeHtml(p.description||'')+'</p><p>15 cm: '+money(p.price15)+' · 30 cm: '+money(p.price30)+'</p><p>Vendidos: '+Number(p.soldUnits||0)+' unidades · Faturamento: '+money(p.soldRevenue)+' · Estoque: '+(typeof p.stockQty==='number'?p.stockQty+' unidades':'não informado')+'</p></div><div class="item-actions"><button class="secondary" data-edit-product="'+p.id+'">Editar</button><button class="danger" data-delete-product="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhum lanche cadastrado no banco.';
+  const target=$('productsList');target.textContent='Carregando lanches e vendas...';
+  try{
+    const [productSnap, orderSnap]=await Promise.all([getDocs(collection(db,'products')),getDocs(collection(db,'orders'))]);
+    currentProducts=productSnap.docs.map(d=>({id:d.id,...d.data()}));
+    const sales={};
+    orderSnap.forEach(d=>(d.data().items||[]).forEach(it=>{
+      if(!['15 cm','30 cm'].includes(String(it.size||'').toLowerCase()))return;
+      const key=String(it.name||'').toLowerCase();
+      if(!sales[key])sales[key]={name:it.name,units:0,revenue:0};
+      sales[key].units+=Number(it.quantity||0);sales[key].revenue+=Number(it.total||0);
+    }));
+    const names=new Map(currentProducts.map(p=>[String(p.name||'').toLowerCase(),p]));
+    Object.values(sales).forEach(s=>{const key=s.name.toLowerCase();if(!names.has(key))names.set(key,{name:s.name,salesOnly:true});});
+    target.innerHTML=names.size?[...names.values()].map(p=>{
+      const sale=sales[String(p.name||'').toLowerCase()]||{units:0,revenue:0};
+      return '<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>'+escapeHtml(p.description||'')+'</p><p>15 cm: '+money(p.price15)+' · 30 cm: '+money(p.price30)+'</p><p>Vendidos: '+sale.units+' unidades · Faturamento: '+money(sale.revenue)+' · Estoque atual: '+(typeof p.stockQty==='number'?p.stockQty+' unidades':'não cadastrado')+'</p>'+(p.salesOnly?'<p class="muted">Item vendido. Cadastre-o para configurar preços e estoque.</p>':'')+'</div><div class="item-actions">'+(p.id?'<button class="secondary" data-edit-product="'+p.id+'">Editar</button><button class="danger" data-delete-product="'+p.id+'">Excluir</button>':'')+'</div></div>';
+    }).join(''):'Nenhum lanche cadastrado ou vendido ainda.';
   }catch(err){target.textContent='Erro ao carregar lanches: '+err.message;}
 }
 $('newProduct').addEventListener('click',()=>{ $('productForm').reset();$('productId').value='';$('productForm').classList.remove('hidden'); });
@@ -130,9 +144,23 @@ $('productForm').addEventListener('submit',async e=>{
   catch(err){alert('Não foi possível salvar: '+err.message);}
 });
 async function loadDrinks(){
-  const target=$('drinksList');target.textContent='Carregando bebidas...';
-  try{const snap=await getDocs(collection(db,'drinks'));currentDrinks=snap.docs.map(d=>({id:d.id,...d.data()}));
-    target.innerHTML=currentDrinks.length?currentDrinks.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>Lata: '+money(p.canPrice)+' · 1L: '+money(p.price1l)+' · 2L: '+money(p.price2l)+'</p><p>Vendidos: '+Number(p.soldUnits||0)+' unidades · Faturamento: '+money(p.soldRevenue)+' · Estoque: '+(typeof p.stockQty==='number'?p.stockQty+' unidades':'não informado')+'</p></div><div class="item-actions"><button class="secondary" data-edit-drink="'+p.id+'">Editar</button><button class="danger" data-delete-drink="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhuma bebida cadastrada no banco.';
+  const target=$('drinksList');target.textContent='Carregando bebidas e vendas...';
+  try{
+    const [drinkSnap, orderSnap]=await Promise.all([getDocs(collection(db,'drinks')),getDocs(collection(db,'orders'))]);
+    currentDrinks=drinkSnap.docs.map(d=>({id:d.id,...d.data()}));
+    const sales={};
+    orderSnap.forEach(d=>(d.data().items||[]).forEach(it=>{
+      if(['15 cm','30 cm'].includes(String(it.size||'').toLowerCase()))return;
+      const key=String(it.name||'').toLowerCase();
+      if(!sales[key])sales[key]={name:it.name,units:0,revenue:0};
+      sales[key].units+=Number(it.quantity||0);sales[key].revenue+=Number(it.total||0);
+    }));
+    const names=new Map(currentDrinks.map(p=>[String(p.name||'').toLowerCase(),p]));
+    Object.values(sales).forEach(s=>{const key=s.name.toLowerCase();if(!names.has(key))names.set(key,{name:s.name,salesOnly:true});});
+    target.innerHTML=names.size?[...names.values()].map(p=>{
+      const sale=sales[String(p.name||'').toLowerCase()]||{units:0,revenue:0};
+      return '<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>Lata: '+money(p.canPrice)+' · 1L: '+money(p.price1l)+' · 2L: '+money(p.price2l)+'</p><p>Vendidos: '+sale.units+' unidades · Faturamento: '+money(sale.revenue)+' · Estoque atual: '+(typeof p.stockQty==='number'?p.stockQty+' unidades':'não cadastrado')+'</p>'+(p.salesOnly?'<p class="muted">Item vendido. Cadastre-o para configurar preços e estoque.</p>':'')+'</div><div class="item-actions">'+(p.id?'<button class="secondary" data-edit-drink="'+p.id+'">Editar</button><button class="danger" data-delete-drink="'+p.id+'">Excluir</button>':'')+'</div></div>';
+    }).join(''):'Nenhuma bebida cadastrada ou vendida ainda.';
   }catch(err){target.textContent='Erro ao carregar bebidas: '+err.message;}
 }
 $('newDrink').addEventListener('click',()=>{$('drinkForm').reset();$('drinkId').value='';$('drinkForm').classList.remove('hidden');});
