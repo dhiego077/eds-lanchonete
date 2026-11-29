@@ -48,7 +48,7 @@ main{max-width:1100px;margin:28px auto;padding:0 16px}
 <div class="field"><label>Nome</label><input id="productName" required></div>
 <div class="field"><label>Descrição</label><input id="productDescription"></div>
 <div class="field"><label>Preço 15 cm (R$)</label><input id="product15" type="number" min="0" step=".01" required></div>
-<div class="field"><label>Preço 30 cm (R$)</label><input id="product30" type="number" min="0" step=".01" required></div>
+<div class="field"><label>Preço 30 cm (R$)</label><input id="product30" type="number" min="0" step=".01" required></div>\n<div class="field"><label>Estoque atual (unidades, opcional)</label><input id="productStock" type="number" min="0" step="1" placeholder="Deixe vazio para não controlar"></div>
 </div><button class="primary" type="submit">Salvar lanche</button> <button id="cancelProduct" class="secondary" type="button">Cancelar</button>
 </form><div id="productsList" class="muted">Carregando...</div>
 </div>
@@ -59,7 +59,7 @@ main{max-width:1100px;margin:28px auto;padding:0 16px}
 <div class="field"><label>Nome</label><input id="drinkName" required></div>
 <div class="field"><label>Preço lata (R$)</label><input id="drinkCan" type="number" min="0" step=".01"></div>
 <div class="field"><label>Preço 1 litro (R$)</label><input id="drink1l" type="number" min="0" step=".01"></div>
-<div class="field"><label>Preço 2 litros (R$)</label><input id="drink2l" type="number" min="0" step=".01"></div>
+<div class="field"><label>Preço 2 litros (R$)</label><input id="drink2l" type="number" min="0" step=".01"></div>\n<div class="field"><label>Estoque atual (unidades, opcional)</label><input id="drinkStock" type="number" min="0" step="1" placeholder="Deixe vazio para não controlar"></div>
 </div><button class="primary" type="submit">Salvar bebida</button> <button id="cancelDrink" class="secondary" type="button">Cancelar</button>
 </form><div id="drinksList" class="muted">Carregando...</div>
 </div>
@@ -113,38 +113,38 @@ async function loadOrders(){
 async function loadProducts(){
   const target=$('productsList');target.textContent='Carregando lanches...';
   try{const snap=await getDocs(collection(db,'products'));currentProducts=snap.docs.map(d=>({id:d.id,...d.data()}));
-    target.innerHTML=currentProducts.length?currentProducts.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>'+escapeHtml(p.description||'')+'</p><p>15 cm: '+money(p.price15)+' · 30 cm: '+money(p.price30)+'</p></div><div class="item-actions"><button class="secondary" data-edit-product="'+p.id+'">Editar</button><button class="danger" data-delete-product="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhum lanche cadastrado no banco.';
+    target.innerHTML=currentProducts.length?currentProducts.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>'+escapeHtml(p.description||'')+'</p><p>15 cm: '+money(p.price15)+' · 30 cm: '+money(p.price30)+'</p><p>Vendidos: '+Number(p.soldUnits||0)+' unidades · Faturamento: '+money(p.soldRevenue)+' · Estoque: '+(typeof p.stockQty==='number'?p.stockQty+' unidades':'não informado')+'</p></div><div class="item-actions"><button class="secondary" data-edit-product="'+p.id+'">Editar</button><button class="danger" data-delete-product="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhum lanche cadastrado no banco.';
   }catch(err){target.textContent='Erro ao carregar lanches: '+err.message;}
 }
 $('newProduct').addEventListener('click',()=>{ $('productForm').reset();$('productId').value='';$('productForm').classList.remove('hidden'); });
 $('cancelProduct').addEventListener('click',()=> $('productForm').classList.add('hidden'));
 $('productsList').addEventListener('click',async e=>{
   const edit=e.target.closest('[data-edit-product]'),del=e.target.closest('[data-delete-product]');
-  if(edit){const p=currentProducts.find(x=>x.id===edit.dataset.editProduct);$('productId').value=p.id;$('productName').value=p.name||'';$('productDescription').value=p.description||'';$('product15').value=p.price15??'';$('product30').value=p.price30??'';$('productForm').classList.remove('hidden');}
+  if(edit){const p=currentProducts.find(x=>x.id===edit.dataset.editProduct);$('productId').value=p.id;$('productName').value=p.name||'';$('productDescription').value=p.description||'';$('product15').value=p.price15??'';$('product30').value=p.price30??'';$('productStock').value=typeof p.stockQty==='number'?p.stockQty:'';$('productForm').classList.remove('hidden');}
   if(del&&confirm('Excluir este lanche do cadastro?')){try{await deleteDoc(doc(db,'products',del.dataset.deleteProduct));await loadProducts();}catch(err){alert('Erro ao excluir: '+err.message);}}
 });
 $('productForm').addEventListener('submit',async e=>{
   e.preventDefault();const id=$('productId').value;
-  const data={name:$('productName').value.trim(),description:$('productDescription').value.trim(),price15:Number($('product15').value),price30:Number($('product30').value),updatedAt:new Date()};
+  const data={name:$('productName').value.trim(),description:$('productDescription').value.trim(),price15:Number($('product15').value),price30:Number($('product30').value),...( $('productStock').value.trim()===''?{}:{stockQty:Number($('productStock').value)}),updatedAt:new Date()};
   try{if(id)await updateDoc(doc(db,'products',id),data);else await addDoc(collection(db,'products'),data);$('productForm').classList.add('hidden');await loadProducts();alert('Lanche salvo!');}
   catch(err){alert('Não foi possível salvar: '+err.message);}
 });
 async function loadDrinks(){
   const target=$('drinksList');target.textContent='Carregando bebidas...';
   try{const snap=await getDocs(collection(db,'drinks'));currentDrinks=snap.docs.map(d=>({id:d.id,...d.data()}));
-    target.innerHTML=currentDrinks.length?currentDrinks.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>Lata: '+money(p.canPrice)+' · 1L: '+money(p.price1l)+' · 2L: '+money(p.price2l)+'</p></div><div class="item-actions"><button class="secondary" data-edit-drink="'+p.id+'">Editar</button><button class="danger" data-delete-drink="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhuma bebida cadastrada no banco.';
+    target.innerHTML=currentDrinks.length?currentDrinks.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>Lata: '+money(p.canPrice)+' · 1L: '+money(p.price1l)+' · 2L: '+money(p.price2l)+'</p><p>Vendidos: '+Number(p.soldUnits||0)+' unidades · Faturamento: '+money(p.soldRevenue)+' · Estoque: '+(typeof p.stockQty==='number'?p.stockQty+' unidades':'não informado')+'</p></div><div class="item-actions"><button class="secondary" data-edit-drink="'+p.id+'">Editar</button><button class="danger" data-delete-drink="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhuma bebida cadastrada no banco.';
   }catch(err){target.textContent='Erro ao carregar bebidas: '+err.message;}
 }
 $('newDrink').addEventListener('click',()=>{$('drinkForm').reset();$('drinkId').value='';$('drinkForm').classList.remove('hidden');});
 $('cancelDrink').addEventListener('click',()=> $('drinkForm').classList.add('hidden'));
 $('drinksList').addEventListener('click',async e=>{
   const edit=e.target.closest('[data-edit-drink]'),del=e.target.closest('[data-delete-drink]');
-  if(edit){const p=currentDrinks.find(x=>x.id===edit.dataset.editDrink);$('drinkId').value=p.id;$('drinkName').value=p.name||'';$('drinkCan').value=p.canPrice??'';$('drink1l').value=p.price1l??'';$('drink2l').value=p.price2l??'';$('drinkForm').classList.remove('hidden');}
+  if(edit){const p=currentDrinks.find(x=>x.id===edit.dataset.editDrink);$('drinkId').value=p.id;$('drinkName').value=p.name||'';$('drinkCan').value=p.canPrice??'';$('drink1l').value=p.price1l??'';$('drink2l').value=p.price2l??'';$('drinkStock').value=typeof p.stockQty==='number'?p.stockQty:'';$('drinkForm').classList.remove('hidden');}
   if(del&&confirm('Excluir esta bebida do cadastro?')){try{await deleteDoc(doc(db,'drinks',del.dataset.deleteDrink));await loadDrinks();}catch(err){alert('Erro ao excluir: '+err.message);}}
 });
 $('drinkForm').addEventListener('submit',async e=>{
   e.preventDefault();const id=$('drinkId').value;
-  const data={name:$('drinkName').value.trim(),canPrice:Number($('drinkCan').value||0),price1l:Number($('drink1l').value||0),price2l:Number($('drink2l').value||0),updatedAt:new Date()};
+  const data={name:$('drinkName').value.trim(),canPrice:Number($('drinkCan').value||0),price1l:Number($('drink1l').value||0),price2l:Number($('drink2l').value||0),...( $('drinkStock').value.trim()===''?{}:{stockQty:Number($('drinkStock').value)}),updatedAt:new Date()};
   try{if(id)await updateDoc(doc(db,'drinks',id),data);else await addDoc(collection(db,'drinks'),data);$('drinkForm').classList.add('hidden');await loadDrinks();alert('Bebida salva!');}
   catch(err){alert('Não foi possível salvar: '+err.message);}
 });
