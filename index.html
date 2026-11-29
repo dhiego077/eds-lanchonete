@@ -571,51 +571,13 @@ $('whatsapp').onclick=async()=>{if(!cart.length){alert('Adicione pelo menos um i
 })();
 </script><script type="module">
 import { db } from './firebase-config.js';
-import { addDoc, collection, doc, getDoc, increment, serverTimestamp, setDoc } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
-
-const itemKey = name => String(name).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-
-async function registerSoldItem(item) {
-  const isDrink = !['15 cm','30 cm'].includes(String(item.size || '').toLowerCase());
-  const collectionName = isDrink ? 'drinks' : 'products';
-  const ref = doc(db, collectionName, itemKey(item.name));
-  const existing = await getDoc(ref);
-  const data = {
-    name: item.name,
-    soldUnits: increment(Number(item.quantity || 0)),
-    soldRevenue: increment(Number(item.total || 0)),
-    updatedAt: serverTimestamp()
-  };
-  if (isDrink) {
-    const size = String(item.size || '').toLowerCase();
-    data.canPrice = size === 'lata' ? Number(item.unitPrice || 0) : 0;
-    data.price1l = size.includes('1 litro') ? Number(item.unitPrice || 0) : 0;
-    data.price2l = size.includes('2 litros') ? Number(item.unitPrice || 0) : 0;
-  } else {
-    data.description = item.details || '';
-    if (String(item.size).startsWith('15')) data.price15 = Number(item.unitPrice || 0);
-    if (String(item.size).startsWith('30')) data.price30 = Number(item.unitPrice || 0);
-  }
-  if (existing.exists() && typeof existing.data().stockQty === 'number') {
-    data.stockQty = increment(-Number(item.quantity || 0));
-  }
-  await setDoc(ref, data, { merge: true });
-}
+import { addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
 window.saveEdOrder = async (order) => {
   const saved = await addDoc(collection(db, 'orders'), {
     ...order,
     createdAt: serverTimestamp()
   });
-  const soldItems = (order.items || []).reduce((acc, item) => {
-    const key = (!['15 cm','30 cm'].includes(String(item.size || '').toLowerCase()) ? 'drink:' : 'food:') + item.name;
-    if (!acc[key]) acc[key] = {...item, quantity: 0, total: 0};
-    acc[key].quantity += Number(item.quantity || 0);
-    acc[key].total += Number(item.total || 0);
-    return acc;
-  }, {});
-  await Promise.all(Object.values(soldItems).map(registerSoldItem));
   return saved.id;
-};
-</script>
+};</script>
 </body></html>
