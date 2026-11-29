@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel administrativo | ED's Lanchonete</title>
+<style>
+:root{--green:#174d35;--green2:#216b49;--yellow:#f4c542;--bg:#f4f6f3;--ink:#1d2922;--muted:#68756d;--line:#e1e8e2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;font-weight:700}
+.primary{background:var(--green);color:#fff}.secondary{background:#e8eee9;color:var(--green)}.danger{background:#fff0ee;color:#a52b20}
+header{background:var(--green);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header strong{font-size:20px}header small{display:block;color:#d5e5da;margin-top:4px}
+main{max-width:1100px;margin:28px auto;padding:0 16px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:22px;box-shadow:0 5px 20px #163b2410}
+#login{max-width:420px;margin:8vh auto}.field{display:grid;gap:6px;margin:13px 0}.field label{font-size:13px;font-weight:700;color:var(--muted)}input,textarea,select{width:100%;padding:12px;border:1px solid #ccd7ce;border-radius:9px;background:white;color:var(--ink)}textarea{min-height:75px;resize:vertical}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}.tab{background:#e5ebe6;color:var(--green)}.tab.active{background:var(--green);color:#fff}
+.section{display:none}.section.active{display:block}.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+.item{border:1px solid var(--line);border-radius:11px;padding:14px;margin:10px 0;display:flex;justify-content:space-between;gap:14px;align-items:center}.item p{margin:5px 0;color:var(--muted);font-size:14px}.item-actions{display:flex;gap:7px;flex-wrap:wrap}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.wide{grid-column:1/-1}.hidden{display:none!important}.muted{color:var(--muted)}.status{padding:10px 12px;background:#f2f6f2;border-radius:9px;color:var(--green);margin:12px 0;font-size:14px}
+.order{border:1px solid var(--line);padding:15px;border-radius:11px;margin:10px 0}.order pre{white-space:pre-wrap;font:inherit;font-size:14px;color:#4e5c53}
+@media(max-width:600px){header{align-items:flex-start;flex-direction:column}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}.item{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<header><div><strong>ED's Lanchonete</strong><small>Painel administrativo</small></div><button id="logout" class="secondary hidden">Sair</button></header>
+<main>
+<section id="login" class="panel">
+<h2>Acesso administrativo</h2><p class="muted">Entre com o e-mail e a senha cadastrados no Firebase.</p>
+<form id="loginForm">
+<div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required></div>
+<div class="field"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required></div>
+<button class="primary" type="submit" style="width:100%">Entrar</button>
+</form><div id="loginMessage" class="status hidden"></div>
+</section>
+<section id="dashboard" class="hidden">
+<div class="status">Você está autenticado como administrador.</div>
+<nav class="tabs">
+<button class="tab active" data-tab="orders">Pedidos</button>
+<button class="tab" data-tab="products">Lanches</button>
+<button class="tab" data-tab="drinks">Bebidas</button>
+</nav>
+<div id="orders" class="section active panel"><div class="section-head"><div><h2>Pedidos</h2><p class="muted">Pedidos enviados pelos clientes aparecerão aqui.</p></div><button id="refreshOrders" class="secondary">Atualizar</button></div><div id="ordersList" class="muted">Carregando...</div></div>
+<div id="products" class="section panel">
+<div class="section-head"><div><h2>Lanches</h2><p class="muted">Cadastre e mantenha os produtos do catálogo.</p></div><button id="newProduct" class="primary">Novo lanche</button></div>
+<form id="productForm" class="hidden">
+<input id="productId" type="hidden"><div class="form-grid">
+<div class="field"><label>Nome</label><input id="productName" required></div>
+<div class="field"><label>Descrição</label><input id="productDescription"></div>
+<div class="field"><label>Preço 15 cm (R$)</label><input id="product15" type="number" min="0" step=".01" required></div>
+<div class="field"><label>Preço 30 cm (R$)</label><input id="product30" type="number" min="0" step=".01" required></div>
+</div><button class="primary" type="submit">Salvar lanche</button> <button id="cancelProduct" class="secondary" type="button">Cancelar</button>
+</form><div id="productsList" class="muted">Carregando...</div>
+</div>
+<div id="drinks" class="section panel">
+<div class="section-head"><div><h2>Bebidas</h2><p class="muted">Cadastre bebidas e seus preços por tamanho.</p></div><button id="newDrink" class="primary">Nova bebida</button></div>
+<form id="drinkForm" class="hidden">
+<input id="drinkId" type="hidden"><div class="form-grid">
+<div class="field"><label>Nome</label><input id="drinkName" required></div>
+<div class="field"><label>Preço lata (R$)</label><input id="drinkCan" type="number" min="0" step=".01"></div>
+<div class="field"><label>Preço 1 litro (R$)</label><input id="drink1l" type="number" min="0" step=".01"></div>
+<div class="field"><label>Preço 2 litros (R$)</label><input id="drink2l" type="number" min="0" step=".01"></div>
+</div><button class="primary" type="submit">Salvar bebida</button> <button id="cancelDrink" class="secondary" type="button">Cancelar</button>
+</form><div id="drinksList" class="muted">Carregando...</div>
+</div>
+</section>
+</main>
+<script type="module">
+import { auth, db } from './firebase-config.js';
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, orderBy } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+const ADMIN_UID = 'dNnKnM4CeghzFkSdRrJjf87Nadn1';
+const $ = id => document.getElementById(id);
+const login = $('login'), dashboard = $('dashboard');
+let currentProducts = [], currentDrinks = [];
+
+function message(el, text){el.textContent=text;el.classList.remove('hidden')}
+function money(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
+function escapeHtml(value=''){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+onAuthStateChanged(auth, async user => {
+  if(!user){login.classList.remove('hidden');dashboard.classList.add('hidden');$('logout').classList.add('hidden');return;}
+  if(user.uid !== ADMIN_UID){await signOut(auth);message($('loginMessage'),'Esta conta não tem permissão de administrador.');return;}
+  login.classList.add('hidden');dashboard.classList.remove('hidden');$('logout').classList.remove('hidden');
+  await Promise.all([loadOrders(),loadProducts(),loadDrinks()]);
+});
+
+$('loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();const btn=e.submitter;btn.disabled=true;
+  try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);}
+  catch(err){message($('loginMessage'),'Não foi possível entrar. Confira o e-mail e a senha. ('+err.code+')');}
+  finally{btn.disabled=false;}
+});
+$('logout').addEventListener('click',()=>signOut(auth));
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===btn));
+  document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===btn.dataset.tab));
+}));
+$('refreshOrders').addEventListener('click',loadOrders);
+
+async function loadOrders(){
+  const target=$('ordersList');target.textContent='Carregando pedidos...';
+  try{
+    const snap=await getDocs(query(collection(db,'orders'),orderBy('createdAt','desc')));
+    if(snap.empty){target.textContent='Nenhum pedido registrado no banco ainda.';return;}
+    target.innerHTML=snap.docs.map(d=>{
+      const o=d.data();const when=o.createdAt?.toDate?o.createdAt.toDate().toLocaleString('pt-BR'):'Data não informada';
+      return '<article class="order"><strong>Pedido '+escapeHtml(d.id)+'</strong><p class="muted">'+when+' · '+escapeHtml(o.customerName||o.name||'Cliente')+'</p><pre>'+escapeHtml(o.summary||o.itemsText||JSON.stringify(o.items||o,null,2))+'</pre></article>';
+    }).join('');
+  }catch(err){target.textContent='Não foi possível carregar pedidos: '+err.message;}
+}
+async function loadProducts(){
+  const target=$('productsList');target.textContent='Carregando lanches...';
+  try{const snap=await getDocs(collection(db,'products'));currentProducts=snap.docs.map(d=>({id:d.id,...d.data()}));
+    target.innerHTML=currentProducts.length?currentProducts.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>'+escapeHtml(p.description||'')+'</p><p>15 cm: '+money(p.price15)+' · 30 cm: '+money(p.price30)+'</p></div><div class="item-actions"><button class="secondary" data-edit-product="'+p.id+'">Editar</button><button class="danger" data-delete-product="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhum lanche cadastrado no banco.';
+  }catch(err){target.textContent='Erro ao carregar lanches: '+err.message;}
+}
+$('newProduct').addEventListener('click',()=>{ $('productForm').reset();$('productId').value='';$('productForm').classList.remove('hidden'); });
+$('cancelProduct').addEventListener('click',()=> $('productForm').classList.add('hidden'));
+$('productsList').addEventListener('click',async e=>{
+  const edit=e.target.closest('[data-edit-product]'),del=e.target.closest('[data-delete-product]');
+  if(edit){const p=currentProducts.find(x=>x.id===edit.dataset.editProduct);$('productId').value=p.id;$('productName').value=p.name||'';$('productDescription').value=p.description||'';$('product15').value=p.price15??'';$('product30').value=p.price30??'';$('productForm').classList.remove('hidden');}
+  if(del&&confirm('Excluir este lanche do cadastro?')){try{await deleteDoc(doc(db,'products',del.dataset.deleteProduct));await loadProducts();}catch(err){alert('Erro ao excluir: '+err.message);}}
+});
+$('productForm').addEventListener('submit',async e=>{
+  e.preventDefault();const id=$('productId').value;
+  const data={name:$('productName').value.trim(),description:$('productDescription').value.trim(),price15:Number($('product15').value),price30:Number($('product30').value),updatedAt:new Date()};
+  try{if(id)await updateDoc(doc(db,'products',id),data);else await addDoc(collection(db,'products'),data);$('productForm').classList.add('hidden');await loadProducts();alert('Lanche salvo!');}
+  catch(err){alert('Não foi possível salvar: '+err.message);}
+});
+async function loadDrinks(){
+  const target=$('drinksList');target.textContent='Carregando bebidas...';
+  try{const snap=await getDocs(collection(db,'drinks'));currentDrinks=snap.docs.map(d=>({id:d.id,...d.data()}));
+    target.innerHTML=currentDrinks.length?currentDrinks.map(p=>'<div class="item"><div><strong>'+escapeHtml(p.name||'Sem nome')+'</strong><p>Lata: '+money(p.canPrice)+' · 1L: '+money(p.price1l)+' · 2L: '+money(p.price2l)+'</p></div><div class="item-actions"><button class="secondary" data-edit-drink="'+p.id+'">Editar</button><button class="danger" data-delete-drink="'+p.id+'">Excluir</button></div></div>').join(''):'Nenhuma bebida cadastrada no banco.';
+  }catch(err){target.textContent='Erro ao carregar bebidas: '+err.message;}
+}
+$('newDrink').addEventListener('click',()=>{$('drinkForm').reset();$('drinkId').value='';$('drinkForm').classList.remove('hidden');});
+$('cancelDrink').addEventListener('click',()=> $('drinkForm').classList.add('hidden'));
+$('drinksList').addEventListener('click',async e=>{
+  const edit=e.target.closest('[data-edit-drink]'),del=e.target.closest('[data-delete-drink]');
+  if(edit){const p=currentDrinks.find(x=>x.id===edit.dataset.editDrink);$('drinkId').value=p.id;$('drinkName').value=p.name||'';$('drinkCan').value=p.canPrice??'';$('drink1l').value=p.price1l??'';$('drink2l').value=p.price2l??'';$('drinkForm').classList.remove('hidden');}
+  if(del&&confirm('Excluir esta bebida do cadastro?')){try{await deleteDoc(doc(db,'drinks',del.dataset.deleteDrink));await loadDrinks();}catch(err){alert('Erro ao excluir: '+err.message);}}
+});
+$('drinkForm').addEventListener('submit',async e=>{
+  e.preventDefault();const id=$('drinkId').value;
+  const data={name:$('drinkName').value.trim(),canPrice:Number($('drinkCan').value||0),price1l:Number($('drink1l').value||0),price2l:Number($('drink2l').value||0),updatedAt:new Date()};
+  try{if(id)await updateDoc(doc(db,'drinks',id),data);else await addDoc(collection(db,'drinks'),data);$('drinkForm').classList.add('hidden');await loadDrinks();alert('Bebida salva!');}
+  catch(err){alert('Não foi possível salvar: '+err.message);}
+});
+</script>
+</body>
+</html>
