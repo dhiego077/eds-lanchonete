@@ -576,7 +576,7 @@ import { addDoc, collection, doc, getDoc, increment, serverTimestamp, setDoc } f
 const itemKey = name => String(name).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
 async function registerSoldItem(item) {
-  const isDrink = Boolean(item.drinkSize);
+  const isDrink = !['15 cm','30 cm'].includes(String(item.size || '').toLowerCase());
   const collectionName = isDrink ? 'drinks' : 'products';
   const ref = doc(db, collectionName, itemKey(item.name));
   const existing = await getDoc(ref);
@@ -608,7 +608,7 @@ window.saveEdOrder = async (order) => {
     createdAt: serverTimestamp()
   });
   const soldItems = (order.items || []).reduce((acc, item) => {
-    const key = (item.drinkSize ? 'drink:' : 'food:') + item.name;
+    const key = (!['15 cm','30 cm'].includes(String(item.size || '').toLowerCase()) ? 'drink:' : 'food:') + item.name;
     if (!acc[key]) acc[key] = {...item, quantity: 0, total: 0};
     acc[key].quantity += Number(item.quantity || 0);
     acc[key].total += Number(item.total || 0);
