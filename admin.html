@@ -19,6 +19,19 @@ main{max-width:1100px;margin:28px auto;padding:0 16px}
 .item{border:1px solid var(--line);border-radius:11px;padding:14px;margin:10px 0;display:flex;justify-content:space-between;gap:14px;align-items:center}.item p{margin:5px 0;color:var(--muted);font-size:14px}.item-actions{display:flex;gap:7px;flex-wrap:wrap}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.wide{grid-column:1/-1}.hidden{display:none!important}.muted{color:var(--muted)}.status{padding:10px 12px;background:#f2f6f2;border-radius:9px;color:var(--green);margin:12px 0;font-size:14px}
 .order{border:1px solid var(--line);padding:15px;border-radius:11px;margin:10px 0}.order pre{white-space:pre-wrap;font:inherit;font-size:14px;color:#4e5c53}
+.receipt{font-family:'Courier New',monospace}
+#printArea{display:none}
+@media print{
+  @page{size:80mm auto;margin:4mm}
+  body{background:#fff}
+  header,main{display:none!important}
+  #printArea{display:block;width:72mm;color:#000;font-family:'Courier New',monospace;font-size:13px;line-height:1.45}
+  #printArea h1{font-size:19px;text-align:center;margin:0 0 2px}
+  #printArea .center{text-align:center}
+  #printArea hr{border:0;border-top:1px dashed #000;margin:8px 0}
+  #printArea pre{white-space:pre-wrap;font:inherit;margin:0}
+  #printArea .total{font-size:16px;font-weight:700}
+}
 @media(max-width:600px){header{align-items:flex-start;flex-direction:column}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}.item{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
@@ -39,8 +52,10 @@ main{max-width:1100px;margin:28px auto;padding:0 16px}
 <button class="tab active" data-tab="orders">Pedidos</button>
 <button class="tab" data-tab="products">Lanches</button>
 <button class="tab" data-tab="drinks">Bebidas</button>
+<button class="tab" data-tab="print">🖨️ Imprimir pedidos</button>
 </nav>
 <div id="orders" class="section active panel"><div class="section-head"><div><h2>Pedidos</h2><p class="muted">Pedidos enviados pelos clientes aparecerão aqui.</p></div><button id="refreshOrders" class="secondary">Atualizar</button></div><div id="ordersList" class="muted">Carregando...</div></div>
+<div id="print" class="section panel"><div class="section-head"><div><h2>Imprimir pedidos</h2><p class="muted">Imprima o cupom de cada pedido (papel de 80&nbsp;mm) para grampear no lanche e enviar ao cliente.</p></div><button id="refreshPrint" class="secondary">Atualizar</button></div><div id="printList" class="muted">Carregando...</div></div>
 <div id="products" class="section panel">
 <div class="section-head"><div><h2>Lanches</h2><p class="muted">Cadastre e mantenha os produtos do catálogo.</p></div><button id="newProduct" class="primary">Novo lanche</button></div>
 <form id="productForm" class="hidden">
@@ -65,6 +80,7 @@ main{max-width:1100px;margin:28px auto;padding:0 16px}
 </div>
 </section>
 </main>
+<div id="printArea" aria-hidden="true"></div>
 <script type="module">
 import { auth, db } from './firebase-config.js';
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
@@ -73,7 +89,7 @@ import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, orderBy 
 const ADMIN_UID = 'dNnKnM4CeghzFkSdRrJjf87Nadn1';
 const $ = id => document.getElementById(id);
 const login = $('login'), dashboard = $('dashboard');
-let currentProducts = [], currentDrinks = [];
+let currentProducts = [], currentDrinks = [], currentOrders = [];
 
 function message(el, text){el.textContent=text;el.classList.remove('hidden')}
 function money(v){return Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
@@ -98,18 +114,48 @@ document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>
   document.querySelectorAll('.section').forEach(s=>s.classList.toggle('active',s.id===btn.dataset.tab));
 }));
 $('refreshOrders').addEventListener('click',loadOrders);
+$('refreshPrint').addEventListener('click',loadOrders);
 
 async function loadOrders(){
   const target=$('ordersList');target.textContent='Carregando pedidos...';
   try{
     const snap=await getDocs(query(collection(db,'orders'),orderBy('createdAt','desc')));
+    currentOrders=snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderPrintList();
     if(snap.empty){target.textContent='Nenhum pedido registrado no banco ainda.';return;}
     target.innerHTML=snap.docs.map(d=>{
       const o=d.data();const when=o.createdAt?.toDate?o.createdAt.toDate().toLocaleString('pt-BR'):'Data não informada';
       return '<article class="order"><strong>Pedido '+escapeHtml(d.id)+'</strong><p class="muted">'+when+' · '+escapeHtml(o.customerName||o.name||'Cliente')+'</p><pre>'+escapeHtml(o.summary||o.itemsText||JSON.stringify(o.items||o,null,2))+'</pre></article>';
     }).join('');
-  }catch(err){target.textContent='Não foi possível carregar pedidos: '+err.message;}
+  }catch(err){target.textContent='Não foi possível carregar pedidos: '+err.message;$('printList').textContent='Não foi possível carregar pedidos: '+err.message;}
 }
+function orderWhen(o){return o.createdAt?.toDate?o.createdAt.toDate().toLocaleString('pt-BR'):'Data não informada';}
+function renderPrintList(){
+  const target=$('printList');
+  if(!currentOrders.length){target.textContent='Nenhum pedido registrado no banco ainda.';return;}
+  target.innerHTML=currentOrders.map(o=>'<article class="order"><strong>Pedido '+escapeHtml(o.id)+'</strong><p class="muted">'+orderWhen(o)+' · '+escapeHtml(o.customerName||o.name||'Cliente')+(typeof o.total==='number'?' · '+money(o.total):'')+'</p><pre>'+escapeHtml(o.summary||o.itemsText||JSON.stringify(o.items||o,null,2))+'</pre><div class="item-actions" style="margin-top:10px"><button class="primary" data-print-order="'+escapeHtml(o.id)+'">🖨️ Imprimir cupom</button></div></article>').join('');
+}
+function receiptHtml(o){
+  const items=(o.items||[]).map(it=>'<div><strong>'+escapeHtml(it.quantity||1)+'x '+escapeHtml(it.name||'')+(it.size?' ('+escapeHtml(it.size)+')':'')+'</strong> — '+money(it.total)+((it.details)?'<br>'+escapeHtml(it.details):'')+'</div>').join('<hr>');
+  const body=items||('<pre>'+escapeHtml(o.summary||o.itemsText||'')+'</pre>');
+  return '<h1>ED\'s Lanchonete</h1><div class="center">Pedido '+escapeHtml(o.id)+'<br>'+orderWhen(o)+'</div><hr>'
+    +'<div><strong>Cliente:</strong> '+escapeHtml(o.customerName||o.name||'Cliente')+'</div>'
+    +(o.receiveMethod?'<div><strong>Recebimento:</strong> '+escapeHtml(o.receiveMethod)+'</div>':'')
+    +(o.neighborhood?'<div><strong>Bairro:</strong> '+escapeHtml(o.neighborhood)+'</div>':'')
+    +(o.address?'<div><strong>Endereço:</strong> '+escapeHtml(o.address)+'</div>':'')
+    +'<hr>'+body+'<hr>'
+    +(typeof o.subtotal==='number'?'<div>Subtotal: '+money(o.subtotal)+'</div>':'')
+    +(typeof o.deliveryFee==='number'?'<div>Taxa de entrega: '+money(o.deliveryFee)+'</div>':'')
+    +(typeof o.total==='number'?'<div class="total">TOTAL: '+money(o.total)+'</div>':'')
+    +(o.payment?'<div><strong>Pagamento:</strong> '+escapeHtml(o.payment)+'</div>':'')
+    +'<hr><div class="center">Obrigado pela preferência!<br>ED\'s Lanchonete</div>';
+}
+$('printList').addEventListener('click',e=>{
+  const btn=e.target.closest('[data-print-order]');if(!btn)return;
+  const order=currentOrders.find(o=>o.id===btn.dataset.printOrder);if(!order)return;
+  $('printArea').innerHTML=receiptHtml(order);
+  window.print();
+});
 async function loadProducts(){
   const target=$('productsList');target.textContent='Carregando lanches e vendas...';
   try{
